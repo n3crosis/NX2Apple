@@ -87,12 +87,15 @@ public struct HotFrameworkReady: Codable, Equatable, Sendable {
     public var titleID: String
     public var files: Int
     public var bytes: Int64
+    /// A network share is a new install, never an overwrite. Omitted by existing hot-push senders.
+    var replaceExisting: Bool?
 
-    public init(schema: Int = Self.currentSchema, titleID: String, files: Int, bytes: Int64) {
+    public init(schema: Int = Self.currentSchema, titleID: String, files: Int, bytes: Int64, replaceExisting: Bool? = nil) {
         self.schema = schema
         self.titleID = titleID
         self.files = files
         self.bytes = bytes
+        self.replaceExisting = replaceExisting
     }
 }
 
@@ -207,6 +210,7 @@ public enum GameCatalogue {
             let target = hotRoot.appendingPathComponent(stagedFW.lastPathComponent, isDirectory: true)
             var backup: URL?
             if fm.fileExists(atPath: target.path) {
+                if ready.replaceExisting == false { continue }
                 let aside = hotRoot.appendingPathComponent(HotFrameworkReady.discardPrefix + UUID().uuidString, isDirectory: true)
                 do {
                     try fm.moveItem(at: target, to: aside)

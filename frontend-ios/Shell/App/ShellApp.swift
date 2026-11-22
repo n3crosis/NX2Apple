@@ -70,6 +70,11 @@ private func withCStrings<R>(_ strings: [String], _ body: (UnsafePointer<UnsafeP
             ShellHostBeacon.write(to: documents)
         }
         let frameworks = Bundle.main.privateFrameworksURL ?? Bundle.main.bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
+        #if canImport(GameTunnelC)
+        let sharingTunnel: (@Sendable () -> any FrameworkShareTunnel)? = { GameTunnel() }
+        #else
+        let sharingTunnel: (@Sendable () -> any FrameworkShareTunnel)? = nil
+        #endif
         let config = ShellHostConfig(
             gamesRoot: frameworks,
             appDataRoot: ShellHostConfig.defaultAppDataRoot(),
@@ -81,7 +86,8 @@ private func withCStrings<R>(_ strings: [String], _ body: (UnsafePointer<UnsafeP
             },
             requestStopRunningGame: {
                 dm_shell_request_stop_game()
-            }
+            },
+            sharingTunnel: sharingTunnel
         )
         let model = ShellHostModel(config: config, launcher: EngineGameLauncher(), picker: DocumentFolderPicker(),
                                    certificatePicker: DocumentCertificatePicker())
@@ -110,7 +116,7 @@ private func withCStrings<R>(_ strings: [String], _ body: (UnsafePointer<UnsafeP
         if let activeModel {
             return activeModel.handleDeepLink(url)
         }
-        guard DeepLinkRouter.isLaunchURL(url) else { return false }
+        guard DeepLinkRouter.isLaunchURL(url) || (url.scheme == "nx2apple" && url.host == "receive") else { return false }
         pendingOpenURL = url
         return true
     }

@@ -41,6 +41,14 @@ The launchers do every step. Without one, a game takes three steps (#1327):
    This prints the four values: `python3 -c "import json,sys; m=json.load(open(sys.argv[1])); print(m['lib_path'], m['gfx_api'], m.get('chain', ''), m.get('multi_program', False))" <work>/fw/.msl-cache/<title ID>.json`. When the image already has a shader trailer, use `--replace-msl` instead of `--append-msl`.
 3. `DM_SHELL_FRAMEWORKS=<work>/fw/DmGame<title ID>.framework frontend-ios/Shell/build_shell.sh` builds the shell. Then copy the image to `Documents/games/<title ID>/romfs.img`.
 
+## Share a game
+
+In the iPhone shell, open a game's settings and choose **Share game**. Local sharing uses private IPv4 on Wi-Fi or wired LAN, not cellular. Keep the sharing sheet open on the sender. The receiver can open or paste the link, review the download, and approve installation separately. Only share on a trusted local network, because local transfers are not encrypted.
+
+The transfer carries the existing game framework, its matching assembled ROMFS image, and any required external shaders. It does not include saves, settings, or signing credentials. The receiver must have a compatible shell, and sharing does not replace an existing game.
+
+For an external sender, set `DM_BUILD_SHARE_TUNNEL=1` when running `Shell/build_shell.sh`, with Cargo and the Rust `aarch64-apple-ios` target already installed. External sharing is a separate action that sends the download through Cloudflare. Receiving an external link does not need the tunnel adapter.
+
 ## Integrate
 
 All boundary types are in `Sources/ShellUI/ShellInputs.swift` and `ShellArtwork.swift`:

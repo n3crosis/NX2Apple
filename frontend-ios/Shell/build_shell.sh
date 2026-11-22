@@ -16,6 +16,7 @@
 #   DM_SHELL_PACKAGE     the frontend-ios Swift package (default: the parent folder of this script)
 #   DM_ENGINE_DIR        the synced engine root containing dm/ (default: <repo>/engine or <repo> beside frontend-ios)
 #   DM_XCODE_DERIVED_DATA  derived data (default SHELL_DIR/dd), FONT_PY / STD_FONT as for build_ipa.sh
+#   DM_BUILD_SHARE_TUNNEL=1  also build the optional external-sharing adapter (requires Rust aarch64-apple-ios).
 #   DM_GAMES_DIR         passed through, for a provisional game profile
 #   DM_ENTITLEMENTS      empty: no Increased Memory Limit request in the prepared project (default: requested, as build_ipa.sh does)
 set -u
@@ -88,6 +89,17 @@ printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "
 # out of memory on the device)
 if [ "$MODE" = --prepare-xcode ] && [ -n "${DM_ENTITLEMENTS-default}" ]; then echo "CODE_SIGN_ENTITLEMENTS = Gen/DmShell.entitlements" >> Gen/dm.xcconfig
 elif [ "$MODE" = --prepare-xcode ]; then t "entitlements: none (DM_ENTITLEMENTS is empty): no Increased Memory Limit"; fi
+# LAN keeps the default build independent of Rust or an external sharing service.
+export DM_BUILD_SHARE_TUNNEL=${DM_BUILD_SHARE_TUNNEL:-0}
+case "$DM_BUILD_SHARE_TUNNEL" in
+  0) ;;
+  1)
+    t "build the optional external-sharing adapter"
+    bash "$SHELL_ROOT/build_share_tunnel.sh" "$DM_SHELL_PACKAGE/GameTunnel" "$S/ShareTunnel" Gen/dm.xcconfig \
+      || die "external-sharing adapter"
+    ;;
+  *) die "DM_BUILD_SHARE_TUNNEL must be 0 or 1" ;;
+esac
 # The template with one embedded, unlinked framework per game where it says @FRAMEWORKS@
 python3 -I - "$SHELL_ROOT/project-shell.yml" "$FWLIST" project.yml <<'PY' || die "project.yml"
 import os, sys
@@ -101,6 +113,10 @@ for line in open(template, encoding='utf-8').read().splitlines():
             lines += [f'{pad}- framework: "{path}"', f'{pad}  embed: true', f'{pad}  link: false', f'{pad}  codeSign: true']
         done = True
         continue
+    if line.lstrip().startswith('- path: Gen/Assets.xcassets') and os.environ['DM_BUILD_SHARE_TUNNEL'] == '1':
+        pad = line[:len(line) - len(line.lstrip())]
+        lines.extend([pad + '- path: ${DM_SHELL_PACKAGE}/GameTunnel/Notices', pad + '  type: folder',
+                      pad + '  buildPhase: resources'])
     if line.lstrip().startswith('CFBundleLocalizations:'):
         pad = line[:len(line) - len(line.lstrip())]
         xc = os.path.join(os.environ.get('DM_SHELL_PACKAGE', ''), 'Sources/ShellUI/Resources/Localizable.xcstrings')

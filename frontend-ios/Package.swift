@@ -12,10 +12,11 @@ let package = Package(
         .library(name: "ShellHost", targets: ["ShellHost"]),
         .executable(name: "ShellDemo", targets: ["ShellDemo"])
     ],
+    dependencies: [.package(url: "https://github.com/vapor/vapor.git", exact: "4.122.2")],
     targets: [
         .target(name: "ShellUI", resources: [.process("Resources")]),
         .target(name: "ShellControllers", dependencies: ["ShellUI"]),
-        .target(name: "ShellHost", dependencies: ["ShellUI", "ShellControllers"], resources: [.process("Resources")]),
+        .target(name: "ShellHost", dependencies: ["ShellUI", "ShellControllers", .product(name: "Vapor", package: "vapor")], resources: [.process("Resources")]),
         .executableTarget(name: "ShellDemo", dependencies: ["ShellUI", "ShellControllers", "ShellHost"], resources: [.process("Resources")]),
         .testTarget(name: "ShellUITests", dependencies: ["ShellUI"]),
         .testTarget(name: "ShellHostTests", dependencies: ["ShellHost", "ShellUI", "ShellControllers"], resources: [.copy("Fixtures")]),

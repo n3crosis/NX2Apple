@@ -373,6 +373,12 @@ public struct LibraryView: View {
     // Host-owned alerts and sheets must wait until the menu presentation finishes closing.
     var menuActions: ShellActions {
         var routed = guardedActions
+        if let share = actions.onShareGame {
+            routed.onShareGame = { id in
+                guard noteTouch() else { return }
+                handOffMenu { share(id) }
+            }
+        }
         routed.onPlay = { id in handOffMenu { actions.onPlay(id) } }
         routed.onShowLog = { id in handOffMenu { actions.onShowLog(id) } }
         routed.onAppUpdate = { handOffMenu { actions.onAppUpdate() } }
@@ -693,6 +699,15 @@ public struct LibraryView: View {
             .sharedBackgroundVisibility(.hidden)
         }
 
+        if let receive = actions.onReceiveGame {
+            ToolbarItem(placement: .primaryAction) {
+                toolbarButton(ShellStrings.text("Receive game"), "arrow.down.to.line", "sharing.receive", "lib.receive") {
+                    if noteTouch() { receive() }
+                }
+                .labelStyle(.iconOnly)
+                .disabled(menuPresented).accessibilityHidden(menuPresented)
+            }
+        }
         if let item = libraryActions.first(where: { $0.id == "controllers.open" }) {
             controllerItem(item)
             ToolbarSpacer(.fixed, placement: .primaryAction)

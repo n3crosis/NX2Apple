@@ -149,6 +149,10 @@ public struct GameDetailView: View {
                 versionRow
             }
         }
+        if let share = actions.onShareGame {
+            if nativeSections { Section { shareButton(share) } }
+            else { shareButton(share) }
+        }
         if askHomeScreen != nil || actions.supportsHomeScreen {
             if nativeSections {
                 Section { homeScreenButton }
@@ -274,6 +278,12 @@ public struct GameDetailView: View {
     @ViewBuilder private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         if nativeSections { Section { content() } header: { Text(title) } }
         else { SettingsGroup(title: title, content: content) }
+    }
+
+    private func shareButton(_ share: @escaping (String) -> Void) -> some View {
+        GameSettingsGlassButton(title: ShellStrings.text("Share game")) { share(detail.id) }
+            .shellTarget("set.share") { share(detail.id) }
+            .accessibilityIdentifier("sharing.send")
     }
 
     private func requestRestoreBackup(_ backup: String) {

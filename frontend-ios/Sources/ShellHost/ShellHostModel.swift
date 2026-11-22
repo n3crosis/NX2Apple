@@ -20,6 +20,7 @@ public struct ShellHostConfig: Sendable {
     /// Writable `Documents/Banners/` directory storing per-game `custom.jpg` and backfilled `auto.jpg` covers.
     public var bannersRoot: URL
     public var environment: HostEnvironment
+    public var sharingTunnel: (@Sendable () -> any FrameworkShareTunnel)?
     /// Opened by "Update app". Nil: the shell says no address is configured.
     public var updateURL: URL?
     public var defaults: @Sendable (String) -> UserDefaults
@@ -72,12 +73,14 @@ public struct ShellHostConfig: Sendable {
                 provisioningExpiration: @escaping @Sendable () -> Date? = { ProvisioningProfile.bundledExpiration() },
                 sideloadCertBacking: any SideloadCertBacking = KeychainCertBacking(),
                 hostBundleID: @escaping @Sendable () -> String = { Bundle.main.bundleIdentifier ?? "" },
-                joinPartSize: Int64 = DataParts.partSize) {
+                joinPartSize: Int64 = DataParts.partSize,
+                sharingTunnel: (@Sendable () -> any FrameworkShareTunnel)? = nil) {
         self.gamesRoot = gamesRoot
         self.hotFrameworksRoot = hotFrameworksRoot
         self.appDataRoot = appDataRoot
         self.bannersRoot = bannersRoot ?? appDataRoot.deletingLastPathComponent().appendingPathComponent("Banners", isDirectory: true)
         self.environment = environment
+        self.sharingTunnel = sharingTunnel
         self.updateURL = updateURL
         self.defaults = defaults
         self.openURL = openURL
@@ -157,6 +160,8 @@ public struct ShellHostConfig: Sendable {
     public var notice: String?
     /// The log the host view shows in a read-only sheet.
     public var log: LogPresentation?
+    var sharedGameRequest: SharedGameSheetRequest?
+
     /// Play is preparing the game's resources or handing over to the engine.
     public private(set) var launchingGame = false {
         didSet { handleBusyStateChanged() }
@@ -1520,8 +1525,31 @@ public struct ShellHostConfig: Sendable {
         return true
     }
 
+    var canShareGames: Bool { config.hotFrameworksRoot != nil }
+
+    func shareGame(_ id: String) {
+        guard sharedGameRequest == nil, !launchingGame, !isDeepLinkLaunching else { return }
+        guard let entry = entry(id), entry.frameworkURL != nil, entry.problem == nil else {
+            notice = hostText("Could not share this game")
+            return
+        }
+        sharedGameRequest = .send(entry, config.appDataRoot, data(for: entry).romfsURL, config.sharingTunnel?())
+    }
+
+    func receiveSharedGame(_ invitation: URL? = nil) {
+        guard let hotRoot = config.hotFrameworksRoot else { return }
+        // Do not replace an in-flight request or interrupt a game.
+        guard sharedGameRequest == nil, (config.activeRunningGameID() ?? "").isEmpty, !launchingGame, !isDeepLinkLaunching else { return }
+        sharedGameRequest = .receive(invitation, config.gamesRoot, hotRoot, config.appDataRoot, config.environment)
+    }
+
     @discardableResult
     public func handleDeepLink(_ url: URL) -> Bool {
+        if SharedGameLink.isAppLink(url) {
+            do { receiveSharedGame(try SharedGameLink.invitation(from: url)) }
+            catch { notice = hostText("Invalid sharing invitation") }
+            return true
+        }
         guard DeepLinkRouter.isLaunchURL(url) else { return false }
         guard let request = DeepLinkRouter.parse(url) else {
             let message = hostText("No game was specified in the shortcut link.")

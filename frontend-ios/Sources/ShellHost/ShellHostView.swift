@@ -7,11 +7,13 @@ public struct ShellHostView: View {
     private enum HostSheet: Identifiable {
         case cloudConflict(CloudSavePrompt)
         case log(LogPresentation)
+        case sharing(SharedGameSheetRequest)
 
         var id: String {
             switch self {
             case .cloudConflict(let prompt): "cloudConflict.\(prompt.id)"
             case .log(let log): "log.\(log.id)"
+            case .sharing(let request): request.id
             }
         }
     }
@@ -32,6 +34,7 @@ public struct ShellHostView: View {
         guard !libraryModalPresented else { return nil }
         if let prompt = model.cloudConflict { return .cloudConflict(prompt) }
         if let log = model.log { return .log(log) }
+        if let request = model.sharedGameRequest, !model.launchingGame, !model.isDeepLinkLaunching { return .sharing(request) }
         return nil
     }
 
@@ -44,13 +47,22 @@ public struct ShellHostView: View {
         )
     }
 
+    private var actions: ShellActions {
+        var actions = model.actions
+        if model.canShareGames {
+            actions.onShareGame = { model.shareGame($0) }
+            actions.onReceiveGame = { model.receiveSharedGame() }
+        }
+        return actions
+    }
+
     public var body: some View {
         Group {
             if model.isDeepLinkLaunching {
                 Color.black.ignoresSafeArea()
                     .accessibilityIdentifier("deeplink.launching")
             } else {
-                LibraryView(games: model.details, controllers: model.controllers, actions: model.actions, input: model.input,
+                LibraryView(games: model.details, controllers: model.controllers, actions: actions, input: model.input,
                             initialSelection: initialSelection, initialDetailOpen: initialDetailOpen, globalPadMap: model.globalPadMap,
                             padMerge: model.padMerge, padSnapshot: model.padSnapshot,
                             signingWarning: model.signingWarning,
@@ -85,6 +97,8 @@ public struct ShellHostView: View {
                         model.cloudConflict = nil
                     } else if model.log != nil {
                         model.log = nil
+                    } else {
+                        model.sharedGameRequest = nil
                     }
                 }
             )) { sheet in
@@ -100,6 +114,8 @@ public struct ShellHostView: View {
                         .presentationBackground(ShellPalette.background)
                     case .log(let log):
                         LogView(log: log)
+                    case .sharing(let request):
+                        SharedGameSheet(request: request) { model.reload() }
                     }
                 }
                 .alert(

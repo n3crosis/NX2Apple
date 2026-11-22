@@ -300,6 +300,8 @@ public struct PadSnapshot: Equatable, Sendable {
 
 /// All effects leave the package through these closures. The game ID is always explicit.
 public struct ShellActions {
+    public var onShareGame: ((String) -> Void)?
+    public var onReceiveGame: (() -> Void)?
     public var onSelect: (String) -> Void
     public var onPlay: (String) -> Void
     public var onChange: (_ gameID: String, _ settingID: String, _ value: String) -> Void
